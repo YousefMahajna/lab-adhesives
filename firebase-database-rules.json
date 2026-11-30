@@ -42,7 +42,7 @@
       ".read": true
     },
     "adhesivesSharedV1": {
-      ".write": "newData.exists() && ((!data.exists() && (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && auth.token.email.toLowerCase() == 'ymahajna@nvidia.com')) || (data.exists() && (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && ((auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && auth.token.email.toLowerCase() == 'ymahajna@nvidia.com') || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'editor' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'editor')) || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'manager' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'manager')) || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'admin' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'admin'))))))",
+      ".write": "(newData.exists() && ((!data.exists() && (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && auth.token.email.toLowerCase() == 'ymahajna@nvidia.com')) || (data.exists() && (auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && ((auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && auth.token.email.toLowerCase() == 'ymahajna@nvidia.com') || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'editor' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'editor')) || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'manager' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'manager')) || (root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').val() == 'admin' || (!root.child('adhesiveAccessV1/users').child(auth.token.email.toLowerCase().replace('.', ',')).child('level').exists() && root.child('adhesiveAccessV1/defaultLevel').val() == 'admin'))))))) || (data.exists() && newData.exists() && (auth != null && auth.token.firebase != null && auth.token.firebase.sign_in_provider == 'password' && auth.token.email == 'adhesives-lab@lab-tracker-nvidia.firebaseapp.com' && root.child('adhesiveLabLoginV1/enabled').val() == true && root.child('adhesiveLabLoginV1/uid').val() == auth.uid))",
       ".validate": "newData.hasChildren(['schema','initialized','revision','updatedAt','inventoryJSON','shipmentsJSON','extraJSON'])",
       "schema": {
         ".validate": "newData.val() == 2"
@@ -338,7 +338,26 @@
       "$other": {
         ".validate": false
       }
+    },
+    "adhesiveLabLoginV1": {
+      ".read": true,
+      ".write": "(auth != null && auth.token.email != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^[^@]+@nvidia[.]com$/) && auth.token.email.toLowerCase() == 'ymahajna@nvidia.com') && newData.exists()",
+      ".validate": "newData.hasChildren(['schema','uid','enabled','updatedAt'])",
+      "schema": {
+        ".validate": "newData.val() == 1"
+      },
+      "uid": {
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+      },
+      "enabled": {
+        ".validate": "newData.isBoolean()"
+      },
+      "updatedAt": {
+        ".validate": "newData.isString()"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }
-

@@ -907,10 +907,10 @@
 <script src="hub-entry.js?v=quota-fix-1"></script>
 <script src="firebase-config.js?v=1"></script>
 <script src="firebase-auth.js?v=1"></script>
+<script src="lab-password-auth.js?v=30.11.26a"></script>
 <script src="firebase-access.js?v=1"></script>
-<script src="firebase-signin.js?v=1"></script>
-<script src="firebase-shared.js?v=1"></script>
-<script src="shared-cloud.js?v=1"></script>
+<script src="firebase-shared.js?v=30.11.26a"></script>
+<script src="shared-cloud.js?v=30.11.26a"></script>
 <script>
 // Data loaded from Gist on initData()
 // ── Data ──────────────────────────────────────────────────────────
@@ -967,6 +967,7 @@ function _hasUnpublishedChanges() {
   return ['data','comments','shipments'].some(function(key){var rows=key==='data'?data:key==='comments'?comments:shipments;var change=_diff(rows,_base[key]);return change.up.length||change.del.length;})||Object.keys(_dsPending).length||Object.keys(_dsDelete).length;
 }
 function syncSharedIdentity() {
+  if(_cloud.isPasswordSession())return; // Keep the selected lab name and its draft key.
   var user=_cloud.getUser();if(!user?.emailVerified||!_cloud.isActive())return;
   var level=_cloud.getLevel();hubSelectedEmail=user.email.toLowerCase();
   currentUser=LabFirebaseAccess.name(user.email);currentRole=['editor','manager','admin'].includes(level)?'editor':'viewer';
@@ -975,16 +976,16 @@ function syncSharedIdentity() {
 }
 function updateSavingUI() {
   var connect=document.getElementById('connectSaving'),disconnect=document.getElementById('disconnectSaving'),status=document.getElementById('savingStatus');
-  if(connect){connect.hidden=_cloud.isConnected();connect.textContent='Sign in to save';}
+  if(connect){connect.hidden=_cloud.isConnected();connect.textContent='Lab login';}
   if(disconnect)disconnect.hidden=!_cloud.getUser();
   var dirty=_hasUnpublishedChanges();
-  if(status){status.textContent=!_cloud.isActive()?'Shared setup required':dirty?(_savingBusy?'Saving…':'Not saved — retry saving'):'Shared inventory · autosave';status.style.color=dirty?'#ffb347':'#aaa';}
-  var button=document.getElementById('publishChanges');if(button){button.disabled=_savingBusy;button.textContent=dirty?'Retry save':'Saved';}
+  if(status){status.textContent=!_cloud.isActive()?'Shared setup required':dirty?(_savingBusy?'Saving…':'Not saved — retry saving'):!_cloud.isConnected()?'Viewing shared inventory':'Shared inventory · autosave';status.style.color=dirty?'#ffb347':'#aaa';}
+  var button=document.getElementById('publishChanges');if(button){button.disabled=_savingBusy||!_cloud.isConnected();button.textContent=dirty?'Retry save':!_cloud.isConnected()?'View only':'Saved';}
 }
 function setupSavingUI() {
   var header=document.querySelector('.header-right');if(!header||document.getElementById('connectSaving'))return;
   var connect=document.createElement('button');connect.id='connectSaving';connect.className='btn btn-ghost';
-  connect.onclick=async function(){try{await _cloud.connect();syncSharedIdentity();await initData();if(_cloud.isConnected()&&_hasUnpublishedChanges())await saveState();}catch(error){showSaveToast(error.message,true);}finally{updateSavingUI();}};
+  connect.onclick=async function(){try{if(!await requestLabPassword())return;syncSharedIdentity();await initData();if(_cloud.isConnected()&&_hasUnpublishedChanges())await saveState();}catch(error){showSaveToast(error.message,true);}finally{updateSavingUI();}};
   var disconnect=document.createElement('button');disconnect.id='disconnectSaving';disconnect.className='btn btn-ghost';disconnect.textContent='Sign out';
   disconnect.onclick=async function(){if(_hasUnpublishedChanges()){showSaveToast('Save or export the pending change before signing out.',true);return;}await _cloud.disconnect();location.reload();};
   var setup=document.createElement('a');setup.className='btn btn-ghost';setup.href='shared-setup.html';setup.textContent='Shared setup';
@@ -1110,7 +1111,7 @@ async function _doSave(attempt=0) {
     _savingBusy=false;updateSavingUI();return false;
   }
   if (!_cloud.isConnected()) {
-    showSaveToast('Sign in with your verified NVIDIA email to save shared changes. Your open change is retained for retry.',true);
+    showSaveToast('Enter the lab password to save shared changes. Your open change is retained for retry.',true);
     _savingBusy=false;updateSavingUI();return false;
   }
   try {
@@ -1626,7 +1627,8 @@ function pickUser(el) {
   }
 }
 
-function enterApp() {
+async function enterApp() {
+  if(enterApp.busy)return;
   if (!currentUser) {
     // Flash all buttons red
     USERS.forEach((_,i) => {
@@ -1645,9 +1647,36 @@ function enterApp() {
       document.getElementById('pwField').focus();
       return;
     }
+    enterApp.busy=true;
+    try{await _cloud.connect(pw);}
+    catch(error){
+      // Preserve the owner's existing working session during one-time setup.
+      const existing=LabFirebaseAuth.user();
+      if(!existing?.emailVerified||existing.email.toLowerCase()!=='ymahajna@nvidia.com'){
+        const err=document.getElementById('pwErr');if(err){err.textContent=error.message;err.style.display='block';}
+        return;
+      }
+      showSaveToast(error.message,true);
+    }finally{enterApp.busy=false;}
+    document.getElementById('pwField').value='';
   }
 
   completeEntry();
+}
+
+function requestLabPassword(){
+  if(LabPasswordAuth.user())return Promise.resolve(true);
+  if(requestLabPassword.pending)return requestLabPassword.pending;
+  requestLabPassword.pending=new Promise(resolve=>{
+    const dialog=document.createElement('dialog');dialog.id='labPasswordDialog';
+    dialog.style.cssText='margin:auto;background:#242424;color:#eee;border:1px solid #76b900;border-radius:12px;padding:24px;width:min(400px,90vw)';
+    dialog.innerHTML='<form><h2 style="margin-bottom:16px">Lab login</h2><label>Lab password<input type="password" name="labPassword" autocomplete="current-password" required style="display:block;width:100%;padding:10px;margin:8px 0 16px"></label><p role="status" style="margin-bottom:12px"></p><button class="btn btn-primary" type="submit">Enter</button> <button class="btn btn-ghost" type="button">Cancel</button></form>';
+    document.body.appendChild(dialog);const form=dialog.querySelector('form'),field=form.elements.labPassword,status=form.querySelector('[role=status]');
+    dialog.addEventListener('close',()=>{const success=dialog.returnValue==='success';field.value='';dialog.remove();requestLabPassword.pending=null;resolve(success);},{once:true});
+    form.querySelector('[type=button]').onclick=()=>dialog.close('cancel');
+    form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;status.textContent='Connecting…';try{await _cloud.connect(field.value.trim());dialog.close('success');}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
+    dialog.showModal();field.focus();
+  });return requestLabPassword.pending;
 }
 
 function completeEntry() {
@@ -1696,6 +1725,9 @@ async function startEntry() {
     const entry = await window.AdhesivesHubEntry.load(window.location.href, window.fetch.bind(window));
     if (attempt !== hubEntryAttempt) return;
     currentUser = entry.name; currentRole = entry.role; hubSelectedEmail = entry.email;
+    if(currentRole==='editor'&&!await requestLabPassword()){
+      hubEntryScreen('Enter the lab password to open the inventory as an editor.',true);return;
+    }
     completeEntry();
     const author = document.getElementById('c_author') || document.getElementById('cAuthor');
     if (author) author.value = entry.name;
@@ -2534,7 +2566,7 @@ function importExcel() {
 
 // ── Init ─────────────────────────────────────────────────────────
 // Revision of THIS file = day.month.year + a letter (a, b, c … = which version of that day). Updated with every new delivery of the file.
-const APP_REV = '20.11.26c';
+const APP_REV = '30.11.26a';
 (function() {
   var rev = document.getElementById('appRev');
   if (rev) { rev.textContent = 'Rev ' + APP_REV; rev.title = 'Version of this file (day.month.year + letter of the day\'s revision)'; }
@@ -2556,7 +2588,7 @@ window.addEventListener('beforeunload', function(event) {
   if (Object.keys(_dsPending).length || _savingBusy) { event.preventDefault(); event.returnValue = ''; }
 });
 LabFirebaseAuth.onChange(function(user){
-  if(!user&&_cloud.isActive()){currentRole='viewer';document.body.classList.add('viewer-mode');}
+  if(!user&&_cloud.isActive()&&!_cloud.isPasswordSession()){currentRole='viewer';document.body.classList.add('viewer-mode');}
   if(_cloud.isActive())syncSharedIdentity();updateSavingUI();
   if(user?.emailVerified&&_gistReady&&!_hasUnpublishedChanges())initData();
 });
@@ -2564,4 +2596,5 @@ startEntry();
 </script>
 </body>
 </html>
+
 

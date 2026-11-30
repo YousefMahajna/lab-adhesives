@@ -10,7 +10,7 @@
   var base=new URL(options.databaseUrl);if(base.protocol!=='https:'||!/^[-a-z0-9]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(base.hostname))throw Error('Invalid database origin.');
   var endpoint=base.origin+'/adhesivesSharedV1',fetcher=options.fetch||root.fetch.bind(root),last=null,etag=null;
   async function request(method,path,value,match){
-   var token=await options.getIdToken(method!=='GET');if(method!=='GET'&&!token)throw Error('Sign in with your verified NVIDIA email before saving.');
+   var token=await options.getIdToken(method!=='GET');if(method!=='GET'&&!token)throw Error('Enter the lab password before saving.');
    var headers={'X-Firebase-ETag':'true'};if(value!==undefined)headers['Content-Type']='application/json';if(match)headers['if-match']=match;
    var response;try{response=await fetcher(endpoint+path+'.json'+(token?'?auth='+encodeURIComponent(token):''),{method:method,headers:headers,body:value===undefined?undefined:JSON.stringify(value),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});}catch(error){throw Error(method==='GET'?'The shared inventory could not be reached.':'The save could not be confirmed. Keep the open edit and retry.');}
    if(!response.ok){var error=Error(response.status===412?'Another browser saved first. Reload the latest shared values before retrying.':response.status===401||response.status===403?'Firebase sign-in or database permissions are not ready.':'Shared database returned HTTP '+response.status+'.');error.status=response.status;if(response.status===412)etag=null;throw error;}
@@ -35,7 +35,7 @@
   }
   async function patch(files){
    if(!last||!etag)throw Error('Read the latest shared inventory before saving.');if(files[MAIN]===null)throw Error('The inventory file cannot be deleted.');var before=unpack(last),main=validateMain(JSON.parse((files[MAIN]||before.files[MAIN]).content));
-   var current=options.getUser();if(!current||!current.emailVerified)throw Error('Verify your NVIDIA email before saving.');
+   var current=options.getUser();if(!current||!(options.isAuthorized?options.isAuthorized():current.emailVerified))throw Error('Enter the lab password before saving.');
    if(options.getRole()==='viewer'){
     var old=JSON.parse(before.files[MAIN].content);
     if(canonical(main.data)!==canonical(old.data)||canonical(main.shipments)!==canonical(old.shipments)||Object.keys(files).some(function(name){return name!==MAIN;}))throw Error('Viewer access permits adding comments only.');
@@ -53,3 +53,4 @@
  }
  var api={create:create,encode:encode,commentKey:commentKey};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AdhesiveFirebaseShared=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

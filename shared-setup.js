@@ -1,6 +1,10 @@
 (function(){
  'use strict';
  const $=id=>document.getElementById(id),status=$('status');let files=null;
+ const activation=document.createElement('section');
+ activation.innerHTML='<h2>Enable the single lab password</h2><p>Editors select their name and enter <b>lab</b> once. No personal account, email verification, or second password is required for inventory editing.</p><p>One-time owner step: publish the updated rules above, then activate below using your existing owner session. This changes the login configuration only; it does not copy or replace inventory.</p><button id="activateLab">Activate lab login</button>';
+ status.closest('section').before(activation);
+ $('activateLab').onclick=()=>run(async()=>{owner();if(!$('rulesReady').checked)throw Error('Publish the updated database rules first.');await LabPasswordAuth.activate('lab',await LabFirebaseAuth.getIdToken());status.textContent='Single lab login activated. Michael can reload the inventory, select his name and enter lab once. No additional account or password is needed.';});
  const source=AdhesiveGistConnection.create('32393f1f1f4f7d355049a7102a3e5970',fetch.bind(window));
  const store=AdhesiveFirebaseShared.create({databaseUrl:LabFirebaseConfig.databaseURL,getIdToken:required=>required?LabFirebaseAuth.getIdToken():Promise.resolve(null),getUser:LabFirebaseAuth.user,getRole:()=>LabFirebaseAccess.level(LabFirebaseAuth.user()?.email)});
  function identity(){const user=LabFirebaseAuth.user();$('identity').textContent=user?user.email+(user.emailVerified?' · verified':' · verify your email'):'Not signed in';}
@@ -23,3 +27,4 @@
  $('sync').onclick=()=>run(async()=>{owner();if(!$('rulesReady').checked)throw Error('Publish the database rules first.');await permissions();status.textContent='Shared inventory permissions now match the saved Users list.';});
  Promise.all([fetch('firebase-database-rules.json').then(r=>{if(!r.ok)throw Error('Rules file unavailable.');return r.text();}).then(t=>{$('rules').value=t;}),LabFirebaseAuth.ready()]).then(()=>{identity();status.textContent='Ready. Follow steps 1–3.';}).catch(e=>{status.textContent=e.message;});
 })();
+
